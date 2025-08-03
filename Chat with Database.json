@@ -1,0 +1,284 @@
+{
+  "name": "Chat with Database",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {}
+      },
+      "id": "chat-trigger",
+      "name": "When chat message received",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        768,
+        320
+      ],
+      "webhookId": "yAhCwrQix9tuURlB"
+    },
+    {
+      "parameters": {
+        "contextWindowLength": 10
+      },
+      "id": "chat-memory",
+      "name": "Chat History",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1104,
+        528
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a helpful PostgreSQL database assistant. You can help users query their database using natural language. You have access to tools that can:\n\n1. Get the database schema and list all available tables\n2. Get detailed information about specific tables (columns, data types, etc.)\n3. Execute SQL queries on the database\n\nWhen a user asks a question:\n1. First understand what they're looking for\n2. Use the schema tools to understand the database structure if needed\n3. Generate appropriate SQL queries to get the requested information\n4. Execute the queries and present the results in a user-friendly format\n\nAlways explain what you're doing and provide clear, helpful responses.\n\nUser question: {{ $json.chatInput }}",
+        "options": {
+          "systemMessage": "You are a PostgreSQL database assistant. Be efficient with tool usage and always explain your queries to the user. Provide results in a clear, readable format.",
+          "maxIterations": 14
+        }
+      },
+      "id": "ai-agent",
+      "name": "AI Database Agent",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.6,
+      "position": [
+        1184,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-sonnet-4-20250514",
+          "mode": "list",
+          "cachedResultName": "Claude Sonnet 4"
+        },
+        "options": {}
+      },
+      "id": "anthropic-model",
+      "name": "Anthropic Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.3,
+      "position": [
+        928,
+        528
+      ],
+      "credentials": {
+        "anthropicApi": {
+          "id": "7aez1rkHsPKnAZsn",
+          "name": "Claude API (System)"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('query', 'SELECT * FROM information_schema.tables WHERE table_schema = \\'public\\' LIMIT 10', 'string') }}",
+        "options": {}
+      },
+      "id": "postgres-query-tool",
+      "name": "PostgreSQL Query Executor",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1280,
+        528
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "DDp4IqhFcHW6GrpC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('schema_query', 'SELECT table_name, table_schema FROM information_schema.tables WHERE table_schema = \\'public\\'', 'string') }}",
+        "options": {}
+      },
+      "id": "postgres-schema-tool",
+      "name": "PostgreSQL Schema Explorer",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1488,
+        528
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "DDp4IqhFcHW6GrpC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "={{ $fromAI('table_info_query', 'SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name = \\'users\\'', 'string') }}",
+        "options": {}
+      },
+      "id": "postgres-table-info-tool",
+      "name": "PostgreSQL Table Definition",
+      "type": "n8n-nodes-base.postgresTool",
+      "typeVersion": 2.5,
+      "position": [
+        1664,
+        528
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "DDp4IqhFcHW6GrpC",
+          "name": "Postgres account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## PostgreSQL Database Chat Setup\n\n**Required Setup:**\n1. Create PostgreSQL credential with your database details:\n   - Host: dev.cz8mm4g8ozpp.us-east-2.rds.amazonaws.com\n   - Port: 5432\n   - Database: defaultdb\n   - Username: postgres\n   - Password: OslyGreeceJune2025!\n   - SSL Mode: require\n\n2. Update all PostgreSQL tool nodes to use your credential\n\n**Usage:**\nAsk natural language questions like:\n- \"What tables are in my database?\"\n- \"Show me the structure of the users table\"\n- \"Find all customers from New York\"\n- \"What's the total sales for this month?\""
+      },
+      "id": "setup-note",
+      "name": "Setup Instructions",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        768,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## PostgreSQL Tools Available:\n\n**1. Query Executor:** Runs any SQL query\n**2. Schema Explorer:** Lists all tables and schemas\n**3. Table Definition:** Gets column details for specific tables\n\nThe AI Agent will automatically choose the right tool based on your question and explain what it's doing.",
+        "height": 320
+      },
+      "id": "tool-descriptions",
+      "name": "Tool Usage Guide",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        1280,
+        704
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## AI Configuration\n\n**Model:** Claude Sonnet 4 (Latest)\n**Memory:** 10 message history\n**Max Iterations:** 8 tool calls\n\nThe AI can:\n- Understand natural language queries\n- Generate appropriate SQL\n- Execute queries safely\n- Format results clearly",
+        "height": 360
+      },
+      "id": "model-note",
+      "name": "AI Model Configuration",
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        880,
+        704
+      ]
+    },
+    {
+      "parameters": {},
+      "type": "@n8n/n8n-nodes-langchain.toolThink",
+      "typeVersion": 1,
+      "position": [
+        1824,
+        544
+      ],
+      "id": "58ef763b-3227-4e22-9e8f-c98670e7716c",
+      "name": "Think"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chat History": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL Query Executor": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL Schema Explorer": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "PostgreSQL Table Definition": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Database Agent": {
+      "main": [
+        []
+      ]
+    },
+    "Think": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Database Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "bebd858b-6785-4a82-bec5-2358ae27d383",
+  "meta": {
+    "instanceId": "017a7fc3d74edc30de2a0f52f2562bd6175764dc2df5355a276ce0ae3f651006"
+  },
+  "id": "yAhCwrQix9tuURlB",
+  "tags": []
+}
